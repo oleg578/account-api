@@ -50,6 +50,7 @@ public class LoginHistoryService {
     public Optional<LoginHistoryDTO> recordLogin(Long accountId, String url) {
         return accountJpaRepository.findById(accountId).map(account -> {
             LoginHistory login = loginHistoryJpaRepository.saveAndFlush(new LoginHistory(account, url));
+            // send event to Kafka after the transaction commits
             eventPublisher.publishEvent(new AccountLoginEvent(accountId, url));
             return new LoginHistoryDTO(login.getId(), login.getUrl(), login.getLoggedAt());
         });
