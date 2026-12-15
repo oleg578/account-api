@@ -104,6 +104,18 @@ If the broker is unavailable, the send fails after at most 5 s; the error is log
 
 Topics `account-login` and `account` are created on startup (1 partition, 1h retention).
 
+The connection uses `SASL_SSL` with `SCRAM-SHA-256` and is configured through environment variables, all of them required:
+
+| Variable              | Description                                      |
+|-----------------------|--------------------------------------------------|
+| `KAFKA_HOST`          | Broker host                                      |
+| `KAFKA_PORT`          | Broker port (SASL listener)                      |
+| `KAFKA_USER`          | SASL user                                        |
+| `KAFKA_PASSWORD`      | SASL password                                    |
+| `KAFKA_SSL_ROOT_CERT` | Absolute path to the CA certificate (PEM)        |
+
+The local broker in `containers/compose.yaml` is plaintext without authentication, so the application cannot connect to it with this configuration.
+
 ## Database
 
 The schema is owned by `src/main/resources/schema.sql`, not by Hibernate (`ddl-auto=validate`). Both `schema.sql` and `data.sql` run on **every** startup, so every statement must be idempotent.
