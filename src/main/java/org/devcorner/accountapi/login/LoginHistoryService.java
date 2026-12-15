@@ -19,17 +19,16 @@ public class LoginHistoryService {
 
     private final LoginHistoryJpaRepository loginHistoryJpaRepository;
     private final AccountJpaRepository accountJpaRepository;
-    private final ApplicationEventPublisher eventPublisher;
     private final TableCountJpaRepository tableCountRepository;
+    private final AccountLoginKafkaProducer accountLoginKafkaProducer;
 
     public LoginHistoryService(LoginHistoryJpaRepository loginHistoryJpaRepository,
                                AccountJpaRepository accountJpaRepository,
-                               ApplicationEventPublisher eventPublisher,
-                               TableCountJpaRepository tableCountRepository) {
+                               TableCountJpaRepository tableCountRepository, AccountLoginKafkaProducer accountLoginKafkaProducer) {
         this.loginHistoryJpaRepository = loginHistoryJpaRepository;
         this.accountJpaRepository = accountJpaRepository;
-        this.eventPublisher = eventPublisher;
         this.tableCountRepository = tableCountRepository;
+        this.accountLoginKafkaProducer = accountLoginKafkaProducer;
     }
 
     /**
@@ -51,7 +50,7 @@ public class LoginHistoryService {
         return accountJpaRepository.findById(accountId).map(account -> {
             LoginHistory login = loginHistoryJpaRepository.saveAndFlush(new LoginHistory(account, url));
             // send event to Kafka after the transaction commits
-            eventPublisher.publishEvent(new AccountLoginEvent(accountId, url));
+            accountLoginKafkaProducer.send(accountId.toString(), url);
             return new LoginHistoryDTO(login.getId(), login.getUrl(), login.getLoggedAt());
         });
     }

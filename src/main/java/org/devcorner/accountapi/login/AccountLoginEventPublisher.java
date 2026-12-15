@@ -3,6 +3,7 @@ package org.devcorner.accountapi.login;
 import lombok.extern.slf4j.Slf4j;
 import org.devcorner.accountapi.config.KafkaTopicConfig;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -21,6 +22,7 @@ public class AccountLoginEventPublisher {
         this.kafkaTemplate = kafkaTemplate;
     }
 
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void publishAccountLogin(AccountLoginEvent event) {
         String key = event.accountId().toString();
