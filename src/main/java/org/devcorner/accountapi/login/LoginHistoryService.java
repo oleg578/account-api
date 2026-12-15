@@ -37,7 +37,8 @@ public class LoginHistoryService {
      */
     @Transactional(readOnly = true)
     public Page<LoginHistoryDTO> findByAccountId(Long accountId, Pageable pageable) {
-        List<LoginHistoryDTO> content = loginHistoryJpaRepository.findByAccountId(accountId, pageable, LoginHistoryDTO.class);
+        List<LoginHistoryDTO> content = loginHistoryJpaRepository.findByAccountId(
+                accountId, pageable, LoginHistoryDTO.class);
         return PageableExecutionUtils.getPage(content, pageable, this::countLoginHistory);
     }
 
