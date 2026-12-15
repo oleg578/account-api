@@ -26,7 +26,7 @@ public class AccountLoginEventPublisher {
         String key = event.accountId().toString();
         try {
             kafkaTemplate.send(KafkaTopicConfig.ACCOUNT_LOGIN_TOPIC, key, event)
-                    .whenComplete((result, ex) -> {
+                    .whenComplete((_, ex) -> {
                         if (ex != null) {
                             log.error("Failed to send login event for account {} to topic {}",
                                     event.accountId(), KafkaTopicConfig.ACCOUNT_LOGIN_TOPIC, ex);
