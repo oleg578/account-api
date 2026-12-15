@@ -1,4 +1,4 @@
-package org.devcorner.accountapi;
+package org.devcorner.accountapi.index;
 
 import org.devcorner.accountapi.dto.CommonResponseDTO;
 import org.springframework.http.HttpStatus;
