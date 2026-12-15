@@ -31,8 +31,8 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public Page<AccountSummaryDTO> findAll(Pageable pageable) {
-        List<AccountSummaryDTO> content = accountJpaRepository.findAllBy(pageable, AccountSummaryDTO.class);
-        return PageableExecutionUtils.getPage(content, pageable, this::countAccounts);
+        return accountJpaRepository.findAll(pageable)
+                .map(accountMapper::toSummaryDto);
     }
 
     @Transactional(readOnly = true)

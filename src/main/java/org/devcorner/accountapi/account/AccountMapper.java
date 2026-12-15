@@ -1,6 +1,7 @@
 package org.devcorner.accountapi.account;
 
 import org.devcorner.accountapi.account.dto.AccountDTO;
+import org.devcorner.accountapi.account.dto.AccountSummaryDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -8,6 +9,8 @@ import org.mapstruct.Mapping;
 public interface AccountMapper {
 
     AccountDTO toDto(Account account);
+
+    AccountSummaryDTO toSummaryDto(Account account);
 
     @Mapping(target = "role", defaultValue = "GUEST")
     @Mapping(target = "id", ignore = true)
