@@ -22,7 +22,6 @@ public class AccountLoginEventPublisher {
         this.kafkaTemplate = kafkaTemplate;
     }
 
-    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void publishAccountLogin(AccountLoginEvent event) {
         String key = event.accountId().toString();

@@ -146,3 +146,52 @@ To change the schema, edit `schema.sql` first and keep the entity mappings in sy
 ```
 
 The plugin references `dependency-check-suppressions.xml`, which is not in the repository yet.
+
+## Presentations
+
+The `presentation/` folder contains one 14-slide deck in two formats:
+
+**Cursor Pagination Over LIMIT & OFFSET**: scaling deep queries with Java and PostgreSQL.
+
+- [PowerPoint (`.pptx`)](<presentation/Cursor_Pagination_in_Java _&_PostgreSQL.pptx>)
+- [LibreOffice Impress (`.odp`)](<presentation/Cursor_Pagination_in_Java _&_PostgreSQL.odp>)
+
+Topics covered:
+
+- Keyset (cursor) pagination with JDBC `PreparedStatement`, fetching `limit + 1` rows instead of running `COUNT(*)`
+- `EXPLAIN (ANALYZE, BUFFERS)` comparison on 1M rows: `OFFSET 900000` (32.587 ms, 5,968 buffer hits) vs `WHERE id > 900000` (0.264 ms, 4 buffer hits)
+- Duplicate and skipped rows with `OFFSET` under concurrent inserts and deletes
+- Cursor key choice: `BIGINT` identity vs UUID v7
+- Opaque Base64 cursor tokens and their validation in a REST API
+- When to use cursor pagination and when `LIMIT`/`OFFSET` is enough
+
+The deck uses a sample `orders` table. This API itself uses `LIMIT`/`OFFSET` pagination.
+
+## Branches
+
+Besides `main`, two branches keep simpler implementations for comparison. They are not kept up to date with `main`.
+
+### `feat/naive-pagination`
+
+Uses the standard Spring Data approach for `GET /accounts`: `findAll(pageable).map(accountMapper::toSummaryDto)`.
+
+|              | `feat/naive-pagination`                          | `main`                                              |
+|--------------|--------------------------------------------------|-----------------------------------------------------|
+| Page content | Loads `Account` entities, then maps them to DTOs | Selects only the DTO columns (projection)           |
+| Total        | `count(*)` on `accounts`                         | Row count from `tables_count`, `count(*)` as fallback |
+
+It needs less code, but `count(*)` gets slower as the table grows. Both versions skip the total query when it can be derived from the page itself, and both use `LIMIT`/`OFFSET`.
+
+### `feat/simple-producer`
+
+Sends the Kafka message directly from `LoginHistoryService.recordLogin()` through `AccountLoginKafkaProducer`, without a Spring application event.
+
+|                    | `feat/simple-producer`                                   | `main`                                          |
+|--------------------|----------------------------------------------------------|-------------------------------------------------|
+| When it sends      | Inside the transaction, before the commit                | After the commit (`@TransactionalEventListener`) |
+| Message value      | Only the login URL, as a JSON string                     | JSON object with `accountId` and `url`          |
+| Rollback           | The message may already be sent for a login that was not saved | No message is sent                         |
+| Broker unavailable | The send can fail the request and roll back the login    | The error is logged and the login is saved      |
+| Kafka connection   | Plaintext `localhost:9092`, works with `containers/compose.yaml` | `SASL_SSL`, configured through environment variables |
+
+It is easier to follow, but the database and Kafka can become inconsistent.
