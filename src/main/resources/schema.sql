@@ -1,4 +1,4 @@
--- Schema of the account-api database (PostgreSQL), taken from the live `hr` database.
+-- Schema of the account-api database (PostgreSQL) - `hr` database.
 -- spring.sql.init.mode=always runs this script on every startup, so every statement is idempotent.
 
 CREATE TABLE IF NOT EXISTS accounts (
@@ -15,7 +15,6 @@ CREATE TABLE IF NOT EXISTS tables_count (
     row_count  BIGINT NOT NULL DEFAULT 0
 );
 
--- Spring's SQL script parser keeps semicolons inside single-quoted strings together.
 CREATE OR REPLACE FUNCTION update_tables_count()
 RETURNS TRIGGER
 LANGUAGE plpgsql
