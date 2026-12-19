@@ -80,11 +80,13 @@ curl -X POST localhost:8080/api/v1/accounts/1/logins \
 
 ### Conventions
 
-- **Pagination:** `page` is 1-indexed, default `size` is 4, sorting via `sort=field,asc|desc`.
-  Responses have the shape:
+- **Pagination** is cursor-based. `size` is 1 to 100, default 5. Responses have the shape:
   ```json
-  { "content": [ ... ], "page": { "size": 4, "number": 1, "totalElements": 10, "totalPages": 3 } }
+  { "items": [ ... ], "nextCursor": "NQ", "hasNext": true }
   ```
+  Omit `cursor` for the first page, then pass `nextCursor` as `?cursor=...` until `hasNext` is `false` (`nextCursor` is then `null`).
+  The cursor is opaque; a malformed one is rejected with `400`.
+  The order is fixed: accounts by `id` ascending, logins by `loggedAt` then `id` descending. There are no totals, page numbers or `sort`.
 - **Errors and write acknowledgements** use `{ "statusCode": 404, "message": "Account with ID 7 not found" }`.
 - **Validation** failures return `400` with the first invalid field in `message`.
 - **PATCH** applies only fields that are present and non-blank; a blank value is rejected with `400`.
@@ -124,7 +126,7 @@ The schema is owned by `src/main/resources/schema.sql`, not by Hibernate (`ddl-a
 |-----------------|----------------------------------------------------------------------|
 | `accounts`      | Accounts; `(name, email)` is unique                                  |
 | `login_history` | Logins per account; cascades on account delete                       |
-| `tables_count`  | Row counts maintained by the `update_tables_count()` trigger, used for fast pagination totals |
+| `tables_count`  | Row counts maintained by the `update_tables_count()` trigger; not used by cursor pagination |
 
 To change the schema, edit `schema.sql` first and keep the entity mappings in sync, otherwise startup fails.
 `SchemaSqlTest` asserts the exact number of statements in `schema.sql`; update it when adding or removing statements.
@@ -137,7 +139,7 @@ To change the schema, edit `schema.sql` first and keep the entity mappings in sy
 ./mvnw test -Dtest=SchemaSqlTest#springExecutesFunctionAsOneStatement   # one method
 ```
 
-`AccountApiApplicationTests` starts the full application context and needs the PostgreSQL container running.
+`AccountApiApplicationTests` and `CursorPaginationTest` start the full application context and need the PostgreSQL container running.
 
 ## Security scan
 
@@ -165,11 +167,15 @@ Topics covered:
 - Opaque Base64 cursor tokens and their validation in a REST API
 - When to use cursor pagination and when `LIMIT`/`OFFSET` is enough
 
-The deck uses a sample `orders` table. This API itself uses `LIMIT`/`OFFSET` pagination.
+The deck uses a sample `orders` table. This branch applies the same technique to the API; `main` uses `LIMIT`/`OFFSET`.
 
 ## Branches
 
-Besides `main`, two branches keep simpler implementations for comparison. They are not kept up to date with `main`.
+Besides `main`, these branches keep alternative implementations for comparison. They are not kept up to date with `main`.
+
+### `feat/cursor-navigation`
+
+This branch: cursor (keyset) pagination instead of `LIMIT`/`OFFSET` for all list endpoints, see [Conventions](#conventions).
 
 ### `feat/naive-pagination`
 
