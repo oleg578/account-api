@@ -3,11 +3,9 @@ package org.devcorner.accountapi.account;
 import org.devcorner.accountapi.account.dto.AccountDTO;
 import org.devcorner.accountapi.account.dto.AccountPatchDTO;
 import org.devcorner.accountapi.account.dto.AccountSummaryDTO;
-import org.devcorner.accountapi.tables.count.TableCount;
-import org.devcorner.accountapi.tables.count.TableCountJpaRepository;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.support.PageableExecutionUtils;
+import org.devcorner.accountapi.dto.CursorPageDTO;
+import org.devcorner.accountapi.pagination.CursorCodec;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,37 +17,32 @@ public class AccountService {
 
     private final AccountJpaRepository accountJpaRepository;
     private final AccountMapper accountMapper;
-    private final TableCountJpaRepository tableCountRepository;
 
     public AccountService(AccountJpaRepository accountJpaRepository,
-                          AccountMapper accountMapper,
-                          TableCountJpaRepository tableCountRepository) {
+                          AccountMapper accountMapper) {
         this.accountJpaRepository = accountJpaRepository;
         this.accountMapper = accountMapper;
-        this.tableCountRepository = tableCountRepository;
-    }
-
-    @Transactional(readOnly = true)
-    public Page<AccountSummaryDTO> findAll(Pageable pageable) {
-        List<AccountSummaryDTO> content = accountJpaRepository.findAllBy(pageable, AccountSummaryDTO.class);
-        return PageableExecutionUtils.getPage(content, pageable, this::countAccounts);
-    }
-
-    @Transactional(readOnly = true)
-    public Page<AccountDTO> findAllDetail(Pageable pageable) {
-        List<AccountDTO> content = accountJpaRepository.findAllBy(pageable, Account.class).stream()
-                .map(accountMapper::toDto)
-                .toList();
-        return PageableExecutionUtils.getPage(content, pageable, this::countAccounts);
     }
 
     /**
-     * Total from the trigger-maintained tables_count; falls back to count(*) if the row is missing.
+     * @param cursor {@code nextCursor} of the previous page, or {@code null} for the first page
      */
-    private long countAccounts() {
-        return tableCountRepository.findById("accounts")
-                .map(TableCount::getRowCount)
-                .orElseGet(accountJpaRepository::count);
+    @Transactional(readOnly = true)
+    public CursorPageDTO<AccountSummaryDTO> findAll(String cursor, int size) {
+        // the id is fetched only to build the cursor
+        return findAllDetail(cursor, size).map(accountMapper::toSummaryDto);
+    }
+
+    /**
+     * @param cursor {@code nextCursor} of the previous page, or {@code null} for the first page
+     */
+    @Transactional(readOnly = true)
+    public CursorPageDTO<AccountDTO> findAllDetail(String cursor, int size) {
+        Limit limit = Limit.of(size + 1);
+        List<AccountDTO> rows = cursor == null
+                ? accountJpaRepository.findAllByOrderByIdAsc(limit)
+                : accountJpaRepository.findByIdGreaterThanOrderByIdAsc(CursorCodec.decode(cursor, 1)[0], limit);
+        return CursorPageDTO.of(rows, size, account -> CursorCodec.encode(account.id()));
     }
 
     @Transactional(readOnly = true)

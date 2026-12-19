@@ -1,16 +1,16 @@
 package org.devcorner.accountapi.login;
 
 import org.devcorner.accountapi.account.AccountJpaRepository;
+import org.devcorner.accountapi.dto.CursorPageDTO;
 import org.devcorner.accountapi.login.dto.LoginHistoryDTO;
-import org.devcorner.accountapi.tables.count.TableCount;
-import org.devcorner.accountapi.tables.count.TableCountJpaRepository;
+import org.devcorner.accountapi.pagination.CursorCodec;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.support.PageableExecutionUtils;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,26 +20,36 @@ public class LoginHistoryService {
     private final LoginHistoryJpaRepository loginHistoryJpaRepository;
     private final AccountJpaRepository accountJpaRepository;
     private final ApplicationEventPublisher eventPublisher;
-    private final TableCountJpaRepository tableCountRepository;
 
     public LoginHistoryService(LoginHistoryJpaRepository loginHistoryJpaRepository,
                                AccountJpaRepository accountJpaRepository,
-                               ApplicationEventPublisher eventPublisher,
-                               TableCountJpaRepository tableCountRepository) {
+                               ApplicationEventPublisher eventPublisher) {
         this.loginHistoryJpaRepository = loginHistoryJpaRepository;
         this.accountJpaRepository = accountJpaRepository;
         this.eventPublisher = eventPublisher;
-        this.tableCountRepository = tableCountRepository;
     }
 
     /**
-     * @return the account's logins, or empty if no account has this id
+     * @param cursor {@code nextCursor} of the previous page, or {@code null} for the first page
+     * @return the account's logins, newest first; an empty page if no account has this id
      */
     @Transactional(readOnly = true)
-    public Page<LoginHistoryDTO> findByAccountId(Long accountId, Pageable pageable) {
-        List<LoginHistoryDTO> content = loginHistoryJpaRepository.findByAccountId(
-                accountId, pageable, LoginHistoryDTO.class);
-        return PageableExecutionUtils.getPage(content, pageable, this::countLoginHistory);
+    public CursorPageDTO<LoginHistoryDTO> findByAccountId(Long accountId, String cursor, int size) {
+        return CursorPageDTO.of(findRows(accountId, cursor, Limit.of(size + 1)), size, LoginHistoryService::cursorOf);
+    }
+
+    private List<LoginHistoryDTO> findRows(Long accountId, String cursor, Limit limit) {
+        if (cursor == null) {
+            return loginHistoryJpaRepository.findByAccountIdOrderByLoggedAtDescIdDesc(accountId, limit);
+        }
+        long[] keys = CursorCodec.decode(cursor, 2);
+        Instant loggedAt = Instant.EPOCH.plus(keys[0], ChronoUnit.MICROS);
+        return loginHistoryJpaRepository.findByAccountIdAfter(accountId, loggedAt, keys[1], limit);
+    }
+
+    // Microseconds are the full precision of TIMESTAMPTZ, so the cursor identifies the row exactly.
+    private static String cursorOf(LoginHistoryDTO login) {
+        return CursorCodec.encode(ChronoUnit.MICROS.between(Instant.EPOCH, login.loggedAt()), login.id());
     }
 
     /**
@@ -55,14 +65,5 @@ public class LoginHistoryService {
             eventPublisher.publishEvent(new AccountLoginEvent(accountId, url));
             return new LoginHistoryDTO(login.getId(), login.getUrl(), login.getLoggedAt());
         });
-    }
-
-    /**
-     * Total from the trigger-maintained tables_count; falls back to count(*) if the row is missing.
-     */
-    private long countLoginHistory() {
-        return tableCountRepository.findById("login_history")
-                .map(TableCount::getRowCount)
-                .orElseGet(loginHistoryJpaRepository::count);
     }
 }

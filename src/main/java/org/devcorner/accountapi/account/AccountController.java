@@ -1,12 +1,13 @@
 package org.devcorner.accountapi.account;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.devcorner.accountapi.account.dto.AccountDTO;
 import org.devcorner.accountapi.account.dto.AccountPatchDTO;
 import org.devcorner.accountapi.account.dto.AccountSummaryDTO;
 import org.devcorner.accountapi.dto.*;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.web.SortDefault;
+import org.devcorner.accountapi.pagination.PageSize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -27,13 +28,17 @@ public class AccountController {
     }
 
     @GetMapping
-    PageResponseDTO<AccountSummaryDTO> listAccounts(@SortDefault(sort = "id") Pageable pageable) {
-        return PageResponseDTO.from(accountService.findAll(pageable));
+    CursorPageDTO<AccountSummaryDTO> listAccounts(
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = PageSize.DEFAULT) @Min(1) @Max(PageSize.MAX) int size) {
+        return accountService.findAll(cursor, size);
     }
 
     @GetMapping("/detail")
-    PageResponseDTO<AccountDTO> listAccountsDetail(@SortDefault(sort = "id") Pageable pageable) {
-        return PageResponseDTO.from(accountService.findAllDetail(pageable));
+    CursorPageDTO<AccountDTO> listAccountsDetail(
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = PageSize.DEFAULT) @Min(1) @Max(PageSize.MAX) int size) {
+        return accountService.findAllDetail(cursor, size);
     }
 
     @GetMapping("/{id}")

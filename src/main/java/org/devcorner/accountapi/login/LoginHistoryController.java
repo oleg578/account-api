@@ -1,13 +1,13 @@
 package org.devcorner.accountapi.login;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.devcorner.accountapi.dto.CommonResponseDTO;
+import org.devcorner.accountapi.dto.CursorPageDTO;
 import org.devcorner.accountapi.login.dto.LoginHistoryDTO;
 import org.devcorner.accountapi.login.dto.LoginRequestDTO;
-import org.devcorner.accountapi.dto.PageResponseDTO;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.web.SortDefault;
+import org.devcorner.accountapi.pagination.PageSize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
@@ -25,10 +25,11 @@ public class LoginHistoryController {
     }
 
     @GetMapping
-    PageResponseDTO<LoginHistoryDTO> listLogins(
+    CursorPageDTO<LoginHistoryDTO> listLogins(
             @PathVariable Long accountId,
-            @SortDefault(sort = "loggedAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        return PageResponseDTO.from(loginHistoryService.findByAccountId(accountId, pageable));
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = PageSize.DEFAULT) @Min(1) @Max(PageSize.MAX) int size) {
+        return loginHistoryService.findByAccountId(accountId, cursor, size);
     }
 
     @PostMapping
